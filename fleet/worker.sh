@@ -79,6 +79,12 @@ cycle() {
       if [ "$killed" = 0 ] && { [ -z "$turns" ] || [ "$(jget "$D/claude.json" is_error)" = True ]; }; then
         # claude n'a rien fait (quota épuisé, non connecté, option inconnue) : ne pas boucler sur des baux
         log "$ID: claude en erreur (rc=$crc) : $(head -c 200 "$D/claude.err" 2>/dev/null) $(jget "$D/claude.json" result | head -c 200)"
+        if cat "$D/claude.err" "$D/claude.json" 2>/dev/null | grep -Eq "$AUTH_ERR_RE"; then
+          record auth_error "" "$turns" "$cost"; rel "$L" other; CUR_LEASE=""
+          date > "$STOP_AUTH_FILE"; touch "$STOP_FILE"
+          log "ARRÊT GÉNÉRAL : authentification Claude refusée. Voir README-fleet.md, section Authentification."
+          exit 0
+        fi
         record claude_error "" "$turns" "$cost"; rel "$L" other; CUR_LEASE=""; sleep_stop "${PAUSE_CLAUDE_ERROR:-600}"; return 0
       fi
       [ "$killed" = 1 ] && log "$ID: délai de ${ATTEMPT_TIMEOUT}s atteint, claude arrêté"

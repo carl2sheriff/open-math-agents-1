@@ -37,6 +37,16 @@ MIN_FREE_MB="${MIN_FREE_MB:-3000}"            # garde-fou mémoire avant une com
 
 ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 log() { echo "$(ts) [${SLOT:-fleet}] $*"; }
+# Jeton Claude pour travaux sans surveillance (claude setup-token) : fichier protégé, jamais dans un log ni un chat.
+CLAUDE_ENV_FILE="${CLAUDE_ENV_FILE:-$FLEET_HOME/claude.env}"
+if [ -f "$CLAUDE_ENV_FILE" ]; then
+  case "$(ls -l "$CLAUDE_ENV_FILE" | cut -c5-10)" in
+    ------) . "$CLAUDE_ENV_FILE"; export CLAUDE_CODE_OAUTH_TOKEN ;;
+    *) echo "refus : $CLAUDE_ENV_FILE doit être en chmod 600" >&2 ;;
+  esac
+fi
+AUTH_ERR_RE='Failed to authenticate|auth login|setup-token|OAuth token|Invalid API key|not logged in|Please run /login'
+STOP_AUTH_FILE="$FLEET_HOME/STOP_AUTH"
 stopped() { [ -e "$STOP_FILE" ]; }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "manque : $1" >&2; return 1; }; }
 

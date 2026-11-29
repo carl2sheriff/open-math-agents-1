@@ -50,3 +50,12 @@ Règle pratique mémoire : un check Lean prend 2 à 8 Go. 16 Go : MAX_LEAN=2 ; 3
 
 ## Garde-fous intégrés
 Aucune PR si : preuve déjà dans `upstream/main`, PR ouverte au même titre (re-contrôlé juste avant le push), problème déjà résolu sur le site, `check.sh` pas `accepted`. Bail avec battement toutes les 5 min ; s'il est « settled » (résolu ailleurs), claude est arrêté. Claude n'a ni `git push` ni `gh` : seul le script soumet. Commit signé `carl2sheriff <198232921+carl2sheriff@users.noreply.github.com>` avec `Lease: <L>`.
+
+## Authentification (travaux sans surveillance)
+
+Un login interactif (`claude auth login`) expire et ne se renouvelle pas en tâche de fond. Pour la flotte :
+1. Sur une machine avec navigateur, le titulaire de l'abonnement lance `claude setup-token` (jeton longue durée).
+2. Sur la machine de la flotte, il crée lui-même le fichier, sans passer par un chat, un Slack ou un log :
+   `umask 077; printf 'CLAUDE_CODE_OAUTH_TOKEN=%s\n' '<jeton>' > "$FLEET_HOME/claude.env"; chmod 600 "$FLEET_HOME/claude.env"`
+3. `./fleet.sh start N` charge ce fichier, teste une réponse de claude et refuse de démarrer si l'authentification échoue.
+4. À la première erreur d'authentification en cours de route, toute la flotte s'arrête (fichiers STOP et STOP_AUTH) au lieu de brûler des baux.

@@ -10,7 +10,15 @@ start)
   [ "$N" -ge 1 ] && [ "$N" -le 32 ] || { echo "N entre 1 et 32"; exit 1; }
   need git && need gh && need curl && need python3 && need claude && need lake || exit 1
   [ -d "$REPO/.git" ] && [ -d "$OMA_FC" ] || { echo "dépôt ou formal-conjectures absent : lancer setup.sh d'abord"; exit 1; }
-  rm -f "$STOP_FILE"; : > "$LOGS/skip.txt"
+  if [ "${DRY:-0}" != 1 ] || [ "${PREFLIGHT:-1}" = 1 ]; then
+    pf="$(claude -p 'Reply with the single word OK.' --model "$MODEL" --output-format json 2>&1)"
+    if printf '%s' "$pf" | grep -Eq "$AUTH_ERR_RE" || ! printf '%s' "$pf" | grep -q '"is_error": *false'; then
+      echo "refus de démarrer : claude ne répond pas (authentification ?)"; printf '%s\n' "$pf" | head -c 300; echo
+      echo "=> claude setup-token, puis jeton dans $CLAUDE_ENV_FILE (chmod 600). Voir README-fleet.md."
+      exit 1
+    fi
+  fi
+  rm -f "$STOP_FILE" "$STOP_AUTH_FILE"; : > "$LOGS/skip.txt"
   echo "flotte : $N workers, modèle $MODEL, MAX_LEAN=$MAX_LEAN, délai ${ATTEMPT_TIMEOUT}s, DRY=${DRY:-0}"
   for i in $(seq 1 "$N"); do
     if alive "$i"; then echo "worker $i déjà actif"; continue; fi
