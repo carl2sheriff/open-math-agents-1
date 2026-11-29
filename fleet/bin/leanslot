@@ -1,0 +1,10 @@
+#!/bin/bash
+# Enveloppe lake/lean : prend un créneau du sémaphore (et attend la mémoire) puis lance le vrai binaire elan.
+# Placé en tête du PATH de claude -p et de check.sh : toute compilation Lean de la flotte passe par ici.
+. "$(cd "$(dirname "$0")/.." && pwd)/lib.sh"
+name="$(basename "$0")"
+real="$HOME/.elan/bin/$name"; [ -x "$real" ] || real="$(PATH="${PATH#"$KIT/bin":}" command -v "$name")"
+[ -x "$real" ] || { echo "leanslot: $name introuvable" >&2; exit 127; }
+slot_acquire || { echo "leanslot: arrêt demandé" >&2; exit 75; }
+trap slot_release EXIT
+"$real" "$@"
